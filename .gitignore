@@ -1,0 +1,18 @@
+# Python
+backend/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# App runtime data (keep cmudict_compact.json!)
+backend/data/app.db
+backend/data/uploads/
+backend/data/tts_cache/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
