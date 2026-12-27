@@ -17,6 +17,36 @@
   font-family: var(--font-serif);
 }
 
+/* Warm Eye-Comfort (Yellowish / Sepia) Mode */
+html.eye body {
+  background-color: #f7eed6;
+  color: #2c2216;
+}
+
+html.eye .bg-white,
+html.eye .bg-slate-50 {
+  background-color: #fbf4e2 !important;
+}
+
+html.eye .bg-\[\#FAF9F6\] {
+  background-color: #f9f0d8 !important;
+}
+
+html.eye .border-slate-200,
+html.eye .border-slate-100 {
+  border-color: #e4d4b4 !important;
+}
+
+html.eye .text-slate-900,
+html.eye .text-slate-800 {
+  color: #2c2216 !important;
+}
+
+html.eye .text-slate-600,
+html.eye .text-slate-500 {
+  color: #5c4b37 !important;
+}
+
 /* Smooth scrollbar */
 ::-webkit-scrollbar {
   width: 6px;

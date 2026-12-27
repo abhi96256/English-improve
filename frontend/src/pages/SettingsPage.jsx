@@ -98,17 +98,21 @@ export default function SettingsPage({ settings, onUpdateSettings }) {
             <div className="text-xs text-slate-500">Switch between Light and Dark reading themes.</div>
           </div>
           <div className="flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 text-xs font-semibold">
-            {['light', 'dark'].map((t) => (
+            {[
+              { id: 'light', label: 'Light' },
+              { id: 'dark', label: 'Dark' },
+              { id: 'eye', label: 'Eye Mode' },
+            ].map((t) => (
               <button
-                key={t}
-                onClick={() => update({ theme: t })}
-                className={`px-3 py-1.5 rounded-lg capitalize ${
-                  settings.theme === t
+                key={t.id}
+                onClick={() => update({ theme: t.id })}
+                className={`px-3 py-1.5 rounded-lg ${
+                  settings.theme === t.id
                     ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
                     : 'text-slate-500'
                 }`}
               >
-                {t}
+                {t.label}
               </button>
             ))}
           </div>

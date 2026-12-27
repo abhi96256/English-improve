@@ -41,10 +41,11 @@ export default function App() {
 
   useEffect(() => {
     const root = document.documentElement;
+    root.classList.remove('dark', 'eye');
     if (settings.theme === 'dark') {
       root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
+    } else if (settings.theme === 'eye') {
+      root.classList.add('eye');
     }
   }, [settings.theme]);
 
@@ -69,12 +70,21 @@ export default function App() {
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         theme={settings.theme}
-        onToggleTheme={() =>
-          handleUpdateSettings({ theme: settings.theme === 'dark' ? 'light' : 'dark' })
+        onToggleTheme={(nextTheme) =>
+          handleUpdateSettings({
+            theme: typeof nextTheme === 'string' ? nextTheme : settings.theme === 'dark' ? 'light' : 'dark',
+          })
         }
         mobileOpen={mobileOpen}
         onCloseMobile={() => setMobileOpen(false)}
       />
+
+      {settings.theme === 'eye' && (
+        <div
+          className="pointer-events-none fixed inset-0 z-50 bg-amber-300/15 mix-blend-multiply"
+          aria-hidden="true"
+        />
+      )}
 
       <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
         <MobileHeader
