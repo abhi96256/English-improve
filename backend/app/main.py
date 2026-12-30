@@ -36,7 +36,7 @@ app.include_router(progress.router)
 app.include_router(settings.router)
 
 
-@app.get("/api/health")
+@app.api_route("/api/health", methods=["GET", "HEAD"])
 def health():
     return {"status": "ok"}
 
