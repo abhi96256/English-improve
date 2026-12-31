@@ -10,11 +10,13 @@ from fastapi.staticfiles import StaticFiles
 
 from .database import init_db
 from .routers import conversation, dictionary, documents, progress, settings, tts, vocabulary
+from .services.starter_books import seed_starter_books_if_empty
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_db()
+    seed_starter_books_if_empty()
     yield
 
 
