@@ -10,8 +10,8 @@ import edge_tts
 from ..config import TTS_CACHE_DIR
 
 VOICE_MAP = {
-    "us": "en-US-EmmaMultilingualNeural",
-    "uk": "en-GB-SoniaNeural",
+    "us": "en-US-AvaMultilingualNeural",
+    "uk": "en-GB-HollieNeural",
 }
 
 

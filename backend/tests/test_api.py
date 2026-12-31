@@ -120,3 +120,21 @@ def test_vocabulary_and_progress():
     assert dash_res.json()["daily_reading_seconds"] >= 120
 
     client.delete(f"/api/vocabulary/{vocab_id}")
+
+
+def test_conversation_coach():
+    sc_res = client.get("/api/conversation/scenarios")
+    assert sc_res.status_code == 200
+    assert len(sc_res.json()) >= 4
+
+    turn_res = client.post(
+        "/api/conversation/turn",
+        json={"user_text": "I am agree with you and I didn't went yesterday", "scenario": "daily", "turn_index": 0},
+    )
+    assert turn_res.status_code == 200
+    data = turn_res.json()
+    assert data["has_mistakes"] is True
+    assert len(data["issues"]) >= 2
+    assert "I agree" in data["better_sentence"]
+    assert "didn't go" in data["better_sentence"]
+    assert data["ai_reply"]

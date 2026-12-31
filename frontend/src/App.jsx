@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import Sidebar, { MobileHeader } from './components/Sidebar';
 import { api } from './lib/api';
+import ConversationPage from './pages/ConversationPage';
 import DashboardPage from './pages/DashboardPage';
 import LibraryPage from './pages/LibraryPage';
 import ProgressPage from './pages/ProgressPage';
@@ -15,6 +16,7 @@ const TAB_TITLES = {
   reader: 'Reading Room',
   vocabulary: 'My Vocabulary',
   speaking: 'Speaking Practice',
+  conversation: 'AI Conversation',
   progress: 'Progress',
   settings: 'Settings',
 };
@@ -106,6 +108,7 @@ export default function App() {
         )}
         {activeTab === 'vocabulary' && <VocabularyPage accent={settings.preferred_accent} />}
         {activeTab === 'speaking' && <SpeakingPracticePage accent={settings.preferred_accent} />}
+        {activeTab === 'conversation' && <ConversationPage accent={settings.preferred_accent} />}
         {activeTab === 'progress' && <ProgressPage />}
         {activeTab === 'settings' && (
           <SettingsPage settings={settings} onUpdateSettings={handleUpdateSettings} />

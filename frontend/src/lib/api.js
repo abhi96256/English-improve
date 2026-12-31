@@ -80,4 +80,10 @@ export const api = {
   getSettings: () => request('/settings'),
   updateSettings: (data) =>
     request('/settings', { method: 'PATCH', body: JSON.stringify(data) }),
+
+  // AI Conversation
+  getConversationScenarios: () => request('/conversation/scenarios'),
+  getRandomPrompt: () => request('/conversation/random-prompt'),
+  sendConversationTurn: (data) =>
+    request('/conversation/turn', { method: 'POST', body: JSON.stringify(data) }),
 };

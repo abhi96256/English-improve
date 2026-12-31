@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   Library,
   Menu,
+  MessageCircleHeart,
   Mic,
   Moon,
   Settings,
@@ -19,6 +20,7 @@ const NAV_ITEMS = [
   { id: 'reader', label: 'Reading Room', icon: BookOpen },
   { id: 'vocabulary', label: 'My Vocabulary', icon: BookMarked },
   { id: 'speaking', label: 'Speaking Practice', icon: Mic },
+  { id: 'conversation', label: 'AI Conversation', icon: MessageCircleHeart },
   { id: 'progress', label: 'Progress', icon: BarChart3 },
   { id: 'settings', label: 'Settings', icon: Settings },
 ];

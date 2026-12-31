@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from .database import init_db
-from .routers import dictionary, documents, progress, settings, tts, vocabulary
+from .routers import conversation, dictionary, documents, progress, settings, tts, vocabulary
 
 
 @asynccontextmanager
@@ -34,6 +34,7 @@ app.include_router(tts.router)
 app.include_router(vocabulary.router)
 app.include_router(progress.router)
 app.include_router(settings.router)
+app.include_router(conversation.router)
 
 
 @app.api_route("/api/health", methods=["GET", "HEAD"])
