@@ -71,7 +71,23 @@ async def _fetch_hindi_meaning(client: httpx.AsyncClient, text: str) -> str:
     except Exception:
         pass
 
-    # 2. Google Translate gtx endpoint
+    # 2. MyMemory API with contact email (50,000 chars/day quota, works reliably on cloud IPs)
+    try:
+        resp = await client.get(
+            "https://api.mymemory.translated.net/get",
+            params={"q": text, "langpair": "en|hi", "de": "fluentpage.app@gmail.com"},
+            timeout=6.0,
+        )
+        if resp.status_code == 200:
+            data = resp.json()
+            if not data.get("quotaFinished"):
+                translated = data.get("responseData", {}).get("translatedText", "")
+                if translated and translated.lower() != text.lower() and "MYMEMORY WARNING" not in translated.upper():
+                    return translated.strip()
+    except Exception:
+        pass
+
+    # 3. Google Translate gtx endpoint
     try:
         resp = await client.get(
             "https://translate.googleapis.com/translate_a/single",
@@ -84,21 +100,6 @@ async def _fetch_hindi_meaning(client: httpx.AsyncClient, text: str) -> str:
                 translated = "".join(seg[0] for seg in data[0] if isinstance(seg, list) and seg[0])
                 if translated and translated.lower() != text.lower():
                     return translated.strip()
-    except Exception:
-        pass
-
-    # 3. Fallback: MyMemory API
-    try:
-        resp = await client.get(
-            "https://api.mymemory.translated.net/get",
-            params={"q": text, "langpair": "en|hi"},
-            timeout=6.0,
-        )
-        if resp.status_code == 200:
-            data = resp.json()
-            translated = data.get("responseData", {}).get("translatedText", "")
-            if translated and translated.lower() != text.lower():
-                return translated.strip()
     except Exception:
         pass
 

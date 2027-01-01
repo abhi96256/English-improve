@@ -63,7 +63,39 @@ export default function DictionaryTeacherPanel({
 
     api
       .lookupWord(word)
-      .then((data) => {
+      .then(async (data) => {
+        if (cancelled) return;
+        // Client-side fallback if cloud server IP was rate-limited for Hindi translation
+        if (!data.hindi_meaning || data.hindi_meaning === 'अर्थ उपलब्ध नहीं है') {
+          try {
+            const r = await fetch(
+              `https://api.mymemory.translated.net/get?q=${encodeURIComponent(data.word)}&langpair=en|hi`
+            );
+            const j = await r.json();
+            const t = j?.responseData?.translatedText;
+            if (t && t.toLowerCase() !== data.word.toLowerCase()) {
+              data.hindi_meaning = t;
+            }
+          } catch {
+            // ignore
+          }
+        }
+        if (data.examples?.length && (!data.examples_hindi || data.examples_hindi.every((x) => !x))) {
+          try {
+            const hiList = await Promise.all(
+              data.examples.map(async (ex) => {
+                const r = await fetch(
+                  `https://api.mymemory.translated.net/get?q=${encodeURIComponent(ex)}&langpair=en|hi`
+                );
+                const j = await r.json();
+                return j?.responseData?.translatedText || '';
+              })
+            );
+            data.examples_hindi = hiList;
+          } catch {
+            // ignore
+          }
+        }
         if (!cancelled) {
           setEntry(data);
           // Auto-play clear pronunciation when a word is clicked
