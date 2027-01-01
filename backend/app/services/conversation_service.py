@@ -107,23 +107,82 @@ COMMON_PATTERNS: List[Tuple[str, str, str]] = [
 ]
 
 # Common Hinglish/Hindi words learners say when they forget the English word mid-sentence
+# (Avoid short 2-letter words like 'so', 'in', 'to' that collide with real English words)
 HINGLISH_TO_ENGLISH: List[Tuple[str, str, str]] = [
-    (r"\b(?:jaga|jagi|jag|utha|uthi|uth)\b", "woke up", "For 'जागा / उठा', say **'woke up'** or **'got up'**."),
-    (r"\b(?:nahaya|nahayi|naha)\b", "took a bath", "For 'नहाया', say **'took a bath'** or **'had a shower'**."),
-    (r"\b(?:khaya|khayi|kha)\b", "ate", "For 'खाया', say **'ate'** or **'had'** (e.g., 'I had breakfast')."),
-    (r"\b(?:piya|piyi|pee)\b", "drank", "For 'पिया', say **'drank'** or **'had'** (e.g., 'I had tea')."),
-    (r"\b(?:soya|soyi|so)\b", "slept", "For 'सोया', say **'slept'** or **'went to sleep'**."),
-    (r"\b(?:gaya|gayi|gaye)\b", "went", "For 'गया', say **'went'** (e.g., 'I went to the office')."),
-    (r"\b(?:aaya|aayi|aaye)\b", "came", "For 'आया', say **'came'** (e.g., 'I came home')."),
-    (r"\b(?:dekha|dekhi)\b", "watched", "For 'देखा', say **'watched'** (TV/movie) or **'saw'**."),
-    (r"\b(?:padha|padhi|padh)\b", "studied", "For 'पढ़ा', say **'studied'** or **'read'**."),
-    (r"\b(?:bhul\s+gaya|bhul\s+gayi|bhul)\b", "forgot", "For 'भूल गया', say **'forgot'**."),
-    (r"\b(?:thak\s+gaya|thak\s+gayi|thak)\b", "got tired", "For 'थक गया', say **'got tired'** or **'felt tired'**."),
-    (r"\b(?:nashta|nasta)\b", "breakfast", "For 'नाश्ता', say **'breakfast'** (e.g., 'I had breakfast')."),
-    (r"\b(?:bhookh|bhukh)\b", "hungry", "For 'भूख', say **'I am hungry'**."),
-    (r"\b(?:ghar)\b", "home", "For 'घर', say **'home'**."),
-    (r"\b(?:dost)\b", "friend", "For 'दोस्त', say **'friend'**."),
+    (r"\b(?:jaga|jagi|utha|uthi)\b", "woke up", "For 'जागा / उठा', say 'woke up' or 'got up'."),
+    (r"\b(?:nahaya|nahayi)\b", "took a bath", "For 'नहाया', say 'took a bath' or 'had a shower'."),
+    (r"\b(?:khaya|khayi)\b", "ate", "For 'खाया', say 'ate' or 'had' (e.g., 'I had breakfast')."),
+    (r"\b(?:piya|piyi)\b", "drank", "For 'पिया', say 'drank' or 'had' (e.g., 'I had tea')."),
+    (r"\b(?:soya|soyi)\b", "slept", "For 'सोया', say 'slept' or 'went to sleep'."),
+    (r"\b(?:gaya|gayi|gaye)\b", "went", "For 'गया', say 'went' (e.g., 'I went to the office')."),
+    (r"\b(?:aaya|aayi|aaye)\b", "came", "For 'आया', say 'came' (e.g., 'I came home')."),
+    (r"\b(?:dekha|dekhi)\b", "watched", "For 'देखा', say 'watched' (TV/movie) or 'saw'."),
+    (r"\b(?:padha|padhi)\b", "studied", "For 'पढ़ा', say 'studied' or 'read'."),
+    (r"\b(?:bhul\s+gaya|bhul\s+gayi)\b", "forgot", "For 'भूल गया', say 'forgot'."),
+    (r"\b(?:thak\s+gaya|thak\s+gayi)\b", "got tired", "For 'थक गया', say 'got tired' or 'felt tired'."),
+    (r"\b(?:nashta|nasta)\b", "breakfast", "For 'नाश्ता', say 'breakfast' (e.g., 'I had breakfast')."),
+    (r"\b(?:bhookh|bhukh)\b", "hungry", "For 'भूख', say 'I am hungry'."),
+    (r"\b(?:ghar)\b", "home", "For 'घर', say 'home'."),
+    (r"\b(?:dost)\b", "friend", "For 'दोस्त', say 'friend'."),
 ]
+
+HINGLISH_MARKERS = {
+    "maine", "mujhe", "uske", "alava", "alawa", "bahut", "sari", "saari", "chij", "cheez",
+    "banai", "banaya", "jo", "hai", "hain", "tha", "thi", "hoon", "raha", "rahi", "kiya",
+    "liye", "mera", "meri", "hum", "aap", "kuch", "bhi", "mein", "aur", "lekin", "kyunki",
+    "phir", "abhi", "kaise", "kya", "kyu", "kyon", "nahi", "haan", "accha", "achha",
+    "samajh", "bolna", "bata", "karna", "karta", "karti", "wala", "wali",
+}
+
+
+async def _translate_hinglish_to_english(text: str) -> str:
+    try:
+        async with httpx.AsyncClient(headers={"User-Agent": "Mozilla/5.0"}, timeout=6.0) as client:
+            r = await client.get(
+                "https://clients5.google.com/translate_a/t",
+                params={"client": "dict-chrome-ex", "sl": "hi", "tl": "en", "q": text},
+            )
+            if r.status_code == 200:
+                data = r.json()
+                if isinstance(data, list) and data and isinstance(data[0], str):
+                    return data[0].strip()
+            r2 = await client.get(
+                "https://api.mymemory.translated.net/get",
+                params={"q": text, "langpair": "hi|en", "de": "fluentpage.app@gmail.com"},
+            )
+            if r2.status_code == 200:
+                t = r2.json().get("responseData", {}).get("translatedText", "").strip()
+                if t and "MYMEMORY WARNING" not in t.upper():
+                    return t
+    except Exception:
+        pass
+    return ""
+
+
+async def _extract_and_translate_hinglish_spans(text: str) -> Tuple[str, List[Dict[str, str]]]:
+    """Detect full Hindi/Hinglish clauses inside an English sentence and translate them."""
+    words = text.split()
+    hinglish_indices = [
+        idx for idx, w in enumerate(words)
+        if re.sub(r"[^a-zA-Z]", "", w).lower() in HINGLISH_MARKERS or bool(re.search(r"[\u0900-\u097F]", w))
+    ]
+    if len(hinglish_indices) < 2:
+        return text, []
+
+    start_idx = hinglish_indices[0]
+    hinglish_span = " ".join(words[start_idx:])
+    prefix = " ".join(words[:start_idx]).strip()
+    translated = await _translate_hinglish_to_english(hinglish_span)
+    if not translated or translated.lower() == hinglish_span.lower():
+        return text, []
+
+    new_text = f"{prefix}. {translated}" if prefix else translated
+    issue = {
+        "wrong": hinglish_span,
+        "suggestion": translated,
+        "reason": "You spoke this part in Hindi/Hinglish — here is how to say it in natural English!",
+    }
+    return new_text, [issue]
 
 
 async def _check_languagetool(text: str) -> List[Dict[str, str]]:
@@ -384,8 +443,10 @@ async def process_conversation_turn(
     if not clean:
         raise ValueError("Please speak or type something first.")
 
-    corrected, local_issues = _analyze_local_patterns(clean)
-    lt_issues = await _check_languagetool(clean)
+    corrected, hinglish_issues = await _extract_and_translate_hinglish_spans(clean)
+    corrected, local_issues = _analyze_local_patterns(corrected)
+    local_issues = hinglish_issues + local_issues
+    lt_issues = await _check_languagetool(corrected)
 
     # Merge issues without duplicates
     seen_wrong = {i["wrong"].lower() for i in local_issues}
