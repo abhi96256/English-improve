@@ -4,7 +4,12 @@ import random
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from ..services.conversation_service import RANDOM_QUESTIONS, SCENARIOS, process_conversation_turn
+from ..services.conversation_service import (
+    RANDOM_QUESTIONS,
+    SCENARIOS,
+    process_conversation_turn,
+    translate_forgotten_word,
+)
 
 router = APIRouter(prefix="/api/conversation", tags=["conversation"])
 
@@ -28,6 +33,14 @@ def list_scenarios():
         }
         for sid, info in SCENARIOS.items()
     ]
+
+
+@router.get("/word-help")
+async def word_help(q: str):
+    try:
+        return await translate_forgotten_word(q)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 @router.get("/random-prompt")

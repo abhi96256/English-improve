@@ -87,6 +87,7 @@ export const api = {
   // AI Conversation
   getConversationScenarios: () => request('/conversation/scenarios'),
   getRandomPrompt: () => request('/conversation/random-prompt'),
+  getWordHelp: (q) => request(`/conversation/word-help?q=${encodeURIComponent(q)}`),
   sendConversationTurn: (data) =>
     request('/conversation/turn', { method: 'POST', body: JSON.stringify(data) }),
 };

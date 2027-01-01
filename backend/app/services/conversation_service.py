@@ -102,6 +102,27 @@ COMMON_PATTERNS: List[Tuple[str, str, str]] = [
     (r"\bhe\s+don'?t\b", "With 'he/she/it', use 'doesn't' instead of 'don't'.", "he doesn't"),
     (r"\bshe\s+don'?t\b", "With 'he/she/it', use 'doesn't' instead of 'don't'.", "she doesn't"),
     (r"\bcousin\s+(brother|sister)\b", "In English, just say 'cousin' (no need to add 'brother' or 'sister').", "cousin"),
+    (r"\b(?:i\s+)?boot(?:s|ed)?\s+my\s+teeth\b", "Did you mean 'brushed my teeth'? ('brush' is used for teeth).", "I brushed my teeth"),
+    (r"\bi\s+take\s+a\s+bath\s+after\s+that\b", "For today's past morning routine, use past tense: 'I took a bath after that'.", "I took a bath after that"),
+]
+
+# Common Hinglish/Hindi words learners say when they forget the English word mid-sentence
+HINGLISH_TO_ENGLISH: List[Tuple[str, str, str]] = [
+    (r"\b(?:jaga|jagi|jag|utha|uthi|uth)\b", "woke up", "For 'जागा / उठा', say **'woke up'** or **'got up'**."),
+    (r"\b(?:nahaya|nahayi|naha)\b", "took a bath", "For 'नहाया', say **'took a bath'** or **'had a shower'**."),
+    (r"\b(?:khaya|khayi|kha)\b", "ate", "For 'खाया', say **'ate'** or **'had'** (e.g., 'I had breakfast')."),
+    (r"\b(?:piya|piyi|pee)\b", "drank", "For 'पिया', say **'drank'** or **'had'** (e.g., 'I had tea')."),
+    (r"\b(?:soya|soyi|so)\b", "slept", "For 'सोया', say **'slept'** or **'went to sleep'**."),
+    (r"\b(?:gaya|gayi|gaye)\b", "went", "For 'गया', say **'went'** (e.g., 'I went to the office')."),
+    (r"\b(?:aaya|aayi|aaye)\b", "came", "For 'आया', say **'came'** (e.g., 'I came home')."),
+    (r"\b(?:dekha|dekhi)\b", "watched", "For 'देखा', say **'watched'** (TV/movie) or **'saw'**."),
+    (r"\b(?:padha|padhi|padh)\b", "studied", "For 'पढ़ा', say **'studied'** or **'read'**."),
+    (r"\b(?:bhul\s+gaya|bhul\s+gayi|bhul)\b", "forgot", "For 'भूल गया', say **'forgot'**."),
+    (r"\b(?:thak\s+gaya|thak\s+gayi|thak)\b", "got tired", "For 'थक गया', say **'got tired'** or **'felt tired'**."),
+    (r"\b(?:nashta|nasta)\b", "breakfast", "For 'नाश्ता', say **'breakfast'** (e.g., 'I had breakfast')."),
+    (r"\b(?:bhookh|bhukh)\b", "hungry", "For 'भूख', say **'I am hungry'**."),
+    (r"\b(?:ghar)\b", "home", "For 'घर', say **'home'**."),
+    (r"\b(?:dost)\b", "friend", "For 'दोस्त', say **'friend'**."),
 ]
 
 
@@ -159,6 +180,41 @@ def _analyze_local_patterns(text: str) -> Tuple[str, List[Dict[str, str]]]:
                     "reason": reason,
                 }
             )
+
+    # Detect Hinglish/Hindi words used when the learner forgot the English word
+    for pattern, eng_word, reason in HINGLISH_TO_ENGLISH:
+        match = re.search(pattern, corrected, flags=re.IGNORECASE)
+        if match:
+            wrong_part = match.group(0)
+            corrected = re.sub(pattern, eng_word, corrected, flags=re.IGNORECASE)
+            issues.append(
+                {
+                    "wrong": wrong_part,
+                    "suggestion": eng_word,
+                    "reason": reason,
+                }
+            )
+
+    # Detect missing action verb before a time like "and 9:00 a.m." / "9:00 a.m. update"
+    time_gap = re.search(
+        r"\b(?:and\s+)?(\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?))(?:\s+update)?\b",
+        corrected,
+        flags=re.IGNORECASE,
+    )
+    if time_gap and not re.search(
+        r"\b(woke up|got up|wake up|get up|slept|started|left|reached|arrived|ate|had)\s+(?:at\s+)?\d{1,2}",
+        corrected,
+        flags=re.IGNORECASE,
+    ):
+        time_str = time_gap.group(1)
+        issues.append(
+            {
+                "wrong": time_gap.group(0),
+                "suggestion": f"I woke up at {time_str}",
+                "reason": f"Looks like you missed the action word before '{time_str}' — did you mean 'I woke up at {time_str}'?",
+            }
+        )
+        corrected = corrected.replace(time_gap.group(0), f"I woke up at {time_str},", 1)
 
     # Fix tense consistency when talking about today's morning routine in present ("I get up at 9... I brush my teeth") after "took a bath"
     if re.search(r"\btook a bath\b", corrected, flags=re.IGNORECASE):
@@ -370,4 +426,39 @@ async def process_conversation_turn(
         "hindi_tip": praise,
         "ai_reply": ai_reply,
         "next_turn_index": turn_index + 1,
+    }
+
+
+async def translate_forgotten_word(hindi_or_hinglish: str) -> Dict[str, str]:
+    """Help a learner who forgot an English word (accepts Hindi or Hinglish like 'jaga')."""
+    q = " ".join(hindi_or_hinglish.strip().split())
+    if not q:
+        raise ValueError("Please type a Hindi or Hinglish word.")
+
+    for pattern, eng_word, reason in HINGLISH_TO_ENGLISH:
+        if re.search(pattern, q, flags=re.IGNORECASE):
+            return {"input": q, "english": eng_word, "tip": reason}
+
+    # Try online translation (MyMemory) for general Hindi/Hinglish words
+    try:
+        async with httpx.AsyncClient(headers={"User-Agent": "Mozilla/5.0"}, timeout=6.0) as client:
+            resp = await client.get(
+                "https://api.mymemory.translated.net/get",
+                params={"q": q, "langpair": "hi|en", "de": "fluentpage.app@gmail.com"},
+            )
+            if resp.status_code == 200:
+                t = resp.json().get("responseData", {}).get("translatedText", "").strip()
+                if t and t.lower() != q.lower():
+                    return {
+                        "input": q,
+                        "english": t,
+                        "tip": f"In English, '{q}' can be said as **'{t}'**.",
+                    }
+    except Exception:
+        pass
+
+    return {
+        "input": q,
+        "english": q,
+        "tip": "Try writing the word in simple Hindi script (e.g. जागा) or English.",
     }

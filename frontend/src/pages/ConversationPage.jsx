@@ -77,6 +77,8 @@ export default function ConversationPage({ accent: initialAccent = 'us' }) {
   const [liveTranscript, setLiveTranscript] = useState('');
   const [typedInput, setTypedInput] = useState('');
   const [micError, setMicError] = useState('');
+  const [forgotQuery, setForgotQuery] = useState('');
+  const [wordHelpResult, setWordHelpResult] = useState(null);
 
   // Optional user camera preview for confidence practice
   const [camOn, setCamOn] = useState(false);
@@ -168,6 +170,17 @@ export default function ConversationPage({ accent: initialAccent = 'us' }) {
       camStreamRef.current = null;
     }
     setCamOn(false);
+  };
+
+  const handleWordHelp = async (e) => {
+    e.preventDefault();
+    if (!forgotQuery.trim()) return;
+    try {
+      const res = await api.getWordHelp(forgotQuery.trim());
+      setWordHelpResult(res);
+    } catch {
+      // ignore
+    }
   };
 
   const toggleCamera = async () => {
@@ -488,6 +501,42 @@ export default function ConversationPage({ accent: initialAccent = 'us' }) {
                 <span>{micError}</span>
               </div>
             )}
+
+            {/* Forgot a Word? Hindi/Hinglish -> English Helper */}
+            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+              <form onSubmit={handleWordHelp} className="flex gap-2">
+                <input
+                  type="text"
+                  value={forgotQuery}
+                  onChange={(e) => setForgotQuery(e.target.value)}
+                  placeholder="Word bhul gaye? Hindi/Hinglish likhein (e.g. jaga, nahaya)..."
+                  className="flex-1 px-3 py-1.5 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/50 dark:bg-amber-950/20 text-xs focus:outline-none focus:ring-2 focus:ring-amber-400"
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold shrink-0"
+                >
+                  Find Word
+                </button>
+              </form>
+              {wordHelpResult && (
+                <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex items-center justify-between gap-2 text-xs">
+                  <div>
+                    <span className="text-slate-500">"{wordHelpResult.input}" → </span>
+                    <span className="font-bold text-emerald-700 dark:text-emerald-300">
+                      {wordHelpResult.english}
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => toggleHearEmma(wordHelpResult.english)}
+                    className="p-1 rounded-lg bg-white dark:bg-slate-900 text-emerald-600"
+                    title="Hear pronunciation"
+                  >
+                    <Volume2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
