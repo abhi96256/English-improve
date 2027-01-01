@@ -712,18 +712,29 @@ export default function ReadingRoom({
         </div>
       </div>
 
-      {/* Right Word Teacher Panel */}
+      {/* Right Word Teacher Panel (Side panel on desktop, bottom sheet on mobile) */}
       {selectedWord && (
-        <DictionaryTeacherPanel
-          word={selectedWord}
-          contextSentence={selectedContext}
-          accent={accent}
-          onClose={() => {
-            setSelectedWord('');
-            setSelectedContext('');
-          }}
-          onVocabAdded={onVocabAdded}
-        />
+        <>
+          <div
+            className="fixed inset-0 z-40 bg-slate-950/40 backdrop-blur-xs lg:hidden"
+            onClick={() => {
+              setSelectedWord('');
+              setSelectedContext('');
+            }}
+          />
+          <div className="fixed inset-x-0 bottom-0 z-50 h-[78vh] rounded-t-3xl overflow-hidden shadow-2xl lg:static lg:h-full lg:rounded-none lg:shadow-none lg:z-auto">
+            <DictionaryTeacherPanel
+              word={selectedWord}
+              contextSentence={selectedContext}
+              accent={accent}
+              onClose={() => {
+                setSelectedWord('');
+                setSelectedContext('');
+              }}
+              onVocabAdded={onVocabAdded}
+            />
+          </div>
+        </>
       )}
     </div>
   );

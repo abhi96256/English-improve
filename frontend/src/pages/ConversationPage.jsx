@@ -375,12 +375,12 @@ export default function ConversationPage({ accent: initialAccent = 'us' }) {
       </div>
 
       {/* Scenario Pills + Random Question */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
         {scenarios.map((sc) => (
           <button
             key={sc.id}
             onClick={() => startScenario(sc)}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold border transition ${
+            className={`shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold border transition ${
               scenarioId === sc.id
                 ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
                 : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-emerald-400'
@@ -392,10 +392,10 @@ export default function ConversationPage({ accent: initialAccent = 'us' }) {
 
         <button
           onClick={askRandomQuestion}
-          className="ml-auto inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-amber-50 text-amber-800 hover:bg-amber-100 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 transition"
+          className="shrink-0 sm:ml-auto inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-50 text-amber-800 hover:bg-amber-100 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 transition"
         >
           <Dices className="w-4 h-4" />
-          Ask Random Question
+          Random Question
         </button>
       </div>
 

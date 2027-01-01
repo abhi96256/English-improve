@@ -51,7 +51,7 @@ export default function CoachAvatar({ state = 'idle', coachName = 'Emma', role =
     <div className="relative flex flex-col items-center justify-center select-none">
       {/* Studio backdrop */}
       <div
-        className={`relative w-52 h-52 sm:w-60 sm:h-60 rounded-full bg-gradient-to-b from-emerald-50 to-teal-100 dark:from-slate-800 dark:to-slate-900 flex items-center justify-center overflow-hidden transition-all duration-300 ${ringClass}`}
+        className={`relative w-36 h-36 sm:w-56 sm:h-56 rounded-full bg-gradient-to-b from-emerald-50 to-teal-100 dark:from-slate-800 dark:to-slate-900 flex items-center justify-center overflow-hidden transition-all duration-300 ${ringClass}`}
       >
         {/* Animated Human-like Illustrated Coach Face */}
         <svg viewBox="0 0 220 220" className="w-full h-full">

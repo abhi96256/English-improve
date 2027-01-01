@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import Sidebar, { MobileHeader } from './components/Sidebar';
+import Sidebar, { MobileBottomNav, MobileHeader } from './components/Sidebar';
 import { api } from './lib/api';
 import ConversationPage from './pages/ConversationPage';
 import DashboardPage from './pages/DashboardPage';
@@ -92,27 +92,33 @@ export default function App() {
         <MobileHeader
           title={TAB_TITLES[activeTab] || 'FluentPage'}
           onOpenMenu={() => setMobileOpen(true)}
+          theme={settings.theme}
+          onToggleTheme={(nextTheme) => handleUpdateSettings({ theme: nextTheme })}
         />
 
-        {activeTab === 'dashboard' && (
-          <DashboardPage onNavigate={setActiveTab} onOpenDocument={handleOpenDocument} />
-        )}
-        {activeTab === 'library' && <LibraryPage onOpenDocument={handleOpenDocument} />}
-        {activeTab === 'reader' && (
-          <ReadingRoom
-            documentId={activeDocId}
-            settings={settings}
-            onUpdateSettings={handleUpdateSettings}
-            onOpenLibrary={() => setActiveTab('library')}
-          />
-        )}
-        {activeTab === 'vocabulary' && <VocabularyPage accent={settings.preferred_accent} />}
-        {activeTab === 'speaking' && <SpeakingPracticePage accent={settings.preferred_accent} />}
-        {activeTab === 'conversation' && <ConversationPage accent={settings.preferred_accent} />}
-        {activeTab === 'progress' && <ProgressPage />}
-        {activeTab === 'settings' && (
-          <SettingsPage settings={settings} onUpdateSettings={handleUpdateSettings} />
-        )}
+        <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+          {activeTab === 'dashboard' && (
+            <DashboardPage onNavigate={setActiveTab} onOpenDocument={handleOpenDocument} />
+          )}
+          {activeTab === 'library' && <LibraryPage onOpenDocument={handleOpenDocument} />}
+          {activeTab === 'reader' && (
+            <ReadingRoom
+              documentId={activeDocId}
+              settings={settings}
+              onUpdateSettings={handleUpdateSettings}
+              onOpenLibrary={() => setActiveTab('library')}
+            />
+          )}
+          {activeTab === 'vocabulary' && <VocabularyPage accent={settings.preferred_accent} />}
+          {activeTab === 'speaking' && <SpeakingPracticePage accent={settings.preferred_accent} />}
+          {activeTab === 'conversation' && <ConversationPage accent={settings.preferred_accent} />}
+          {activeTab === 'progress' && <ProgressPage />}
+          {activeTab === 'settings' && (
+            <SettingsPage settings={settings} onUpdateSettings={handleUpdateSettings} />
+          )}
+        </div>
+
+        <MobileBottomNav activeTab={activeTab} onSelectTab={setActiveTab} />
       </div>
     </div>
   );

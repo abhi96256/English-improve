@@ -130,18 +130,64 @@ export default function Sidebar({
   );
 }
 
-export function MobileHeader({ title, onOpenMenu }) {
+export function MobileHeader({ title, onOpenMenu, theme, onToggleTheme }) {
+  const nextTheme = theme === 'light' ? 'eye' : theme === 'eye' ? 'dark' : 'light';
   return (
-    <header className="lg:hidden flex items-center justify-between px-4 py-3 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-30">
+    <header className="lg:hidden flex items-center justify-between px-3 py-2.5 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 sticky top-0 z-30">
       <button
         onClick={onOpenMenu}
-        className="p-2 -ml-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+        className="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
         aria-label="Open navigation"
       >
         <Menu className="w-5 h-5" />
       </button>
       <span className="font-semibold text-slate-900 dark:text-white text-sm">{title}</span>
-      <div className="w-9" />
+      <button
+        onClick={() => onToggleTheme?.(nextTheme)}
+        className="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+        title="Switch Light / Eye / Dark Mode"
+      >
+        {theme === 'dark' ? (
+          <Moon className="w-4 h-4 text-indigo-400" />
+        ) : theme === 'eye' ? (
+          <Eye className="w-4 h-4 text-amber-600" />
+        ) : (
+          <Sun className="w-4 h-4 text-amber-500" />
+        )}
+      </button>
     </header>
+  );
+}
+
+const MOBILE_TABS = [
+  { id: 'dashboard', label: 'Home', icon: LayoutDashboard },
+  { id: 'library', label: 'Library', icon: Library },
+  { id: 'reader', label: 'Read', icon: BookOpen },
+  { id: 'speaking', label: 'Speak', icon: Mic },
+  { id: 'conversation', label: 'AI Chat', icon: MessageCircleHeart },
+];
+
+export function MobileBottomNav({ activeTab, onSelectTab }) {
+  return (
+    <nav className="lg:hidden shrink-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-slate-200 dark:border-slate-800 px-1 py-1.5 flex items-center justify-around z-30 pb-[max(0.35rem,env(safe-area-inset-bottom))]">
+      {MOBILE_TABS.map((item) => {
+        const Icon = item.icon;
+        const active = activeTab === item.id;
+        return (
+          <button
+            key={item.id}
+            onClick={() => onSelectTab(item.id)}
+            className={`flex flex-col items-center justify-center gap-0.5 px-2.5 py-1 rounded-xl text-[11px] font-medium transition ${
+              active
+                ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-50/80 dark:bg-emerald-950/50'
+                : 'text-slate-500 dark:text-slate-400'
+            }`}
+          >
+            <Icon className="w-4 h-4" />
+            <span>{item.label}</span>
+          </button>
+        );
+      })}
+    </nav>
   );
 }
