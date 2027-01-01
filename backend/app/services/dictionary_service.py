@@ -52,7 +52,26 @@ def _candidate_lemmas(word: str) -> List[str]:
 
 
 async def _fetch_hindi_meaning(client: httpx.AsyncClient, text: str) -> str:
-    # 1. Google Translate free endpoint
+    # 1. Google dict-chrome-ex endpoint (most reliable, rarely rate-limited)
+    try:
+        resp = await client.get(
+            "https://clients5.google.com/translate_a/t",
+            params={"client": "dict-chrome-ex", "sl": "en", "tl": "hi", "q": text},
+            timeout=6.0,
+        )
+        if resp.status_code == 200:
+            data = resp.json()
+            if isinstance(data, list) and data:
+                first = data[0]
+                if isinstance(first, str) and first.strip().lower() != text.lower():
+                    return first.strip()
+                if isinstance(first, list) and first and isinstance(first[0], str):
+                    if first[0].strip().lower() != text.lower():
+                        return first[0].strip()
+    except Exception:
+        pass
+
+    # 2. Google Translate gtx endpoint
     try:
         resp = await client.get(
             "https://translate.googleapis.com/translate_a/single",
@@ -68,7 +87,7 @@ async def _fetch_hindi_meaning(client: httpx.AsyncClient, text: str) -> str:
     except Exception:
         pass
 
-    # 2. Fallback: MyMemory API
+    # 3. Fallback: MyMemory API
     try:
         resp = await client.get(
             "https://api.mymemory.translated.net/get",
@@ -125,7 +144,7 @@ async def lookup_word(raw_word: str) -> Dict[str, Any]:
     if not normalized:
         raise ValueError("Please select a valid English word.")
 
-    # Check SQLite cache
+    # Check SQLite cache (refresh if old cache missed Hindi meaning or Hindi examples)
     with db_session() as conn:
         row = conn.execute(
             "SELECT payload_json FROM dictionary_cache WHERE word = ?",
@@ -133,12 +152,13 @@ async def lookup_word(raw_word: str) -> Dict[str, Any]:
         ).fetchone()
         if row:
             cached = json.loads(row["payload_json"])
-            cached["cached"] = True
-            return cached
+            if cached.get("hindi_meaning") and cached.get("hindi_meaning") != "अर्थ उपलब्ध नहीं है" and "examples_hindi" in cached:
+                cached["cached"] = True
+                return cached
 
     phonetics_info = analyze_pronunciation(normalized)
 
-    async with httpx.AsyncClient(headers={"User-Agent": "FluentPage/1.0"}) as client:
+    async with httpx.AsyncClient(headers={"User-Agent": "Mozilla/5.0"}) as client:
         api_entry = await _fetch_dictionary_api(client, normalized)
         hindi_meaning = await _fetch_hindi_meaning(client, normalized)
 
@@ -200,6 +220,11 @@ async def lookup_word(raw_word: str) -> Dict[str, Any]:
         else f"An English {primary_pos} used in reading and conversation."
     )
     examples = _build_examples(normalized, primary_pos, collected_examples)
+    examples_hindi: List[str] = []
+    async with httpx.AsyncClient(headers={"User-Agent": "Mozilla/5.0"}) as client:
+        for ex in examples:
+            hi_ex = await _fetch_hindi_meaning(client, ex)
+            examples_hindi.append(hi_ex)
 
     # Deduplicate synonyms/antonyms
     synonyms = list(dict.fromkeys([s for s in all_synonyms if s]))[:6]
@@ -226,6 +251,7 @@ async def lookup_word(raw_word: str) -> Dict[str, Any]:
         "definition": primary_def,
         "meanings": meanings_out[:3],
         "examples": examples,
+        "examples_hindi": examples_hindi,
         "synonyms": synonyms,
         "antonyms": antonyms,
         "found_in_dictionary": api_entry is not None,

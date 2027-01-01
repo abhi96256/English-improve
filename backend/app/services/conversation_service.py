@@ -77,19 +77,31 @@ COMMON_PATTERNS: List[Tuple[str, str, str]] = [
     (r"\bdidn'?t\s+went\b", "After 'didn't', always use the base verb 'go' instead of 'went'.", "didn't go"),
     (r"\bdidn'?t\s+came\b", "After 'didn't', use the base verb 'come' instead of 'came'.", "didn't come"),
     (r"\bdidn'?t\s+did\b", "After 'didn't', use the base verb 'do' instead of 'did'.", "didn't do"),
+    (r"\bdidn'?t\s+knew\b", "After 'didn't', use the base verb 'know' instead of 'knew'.", "didn't know"),
     (r"\bmore\s+better\b", "'Better' is already comparative — say 'much better' instead of 'more better'.", "much better"),
     (r"\bmore\s+easier\b", "'Easier' is already comparative — say 'much easier' instead of 'more easier'.", "much easier"),
+    (r"\bvery\s+much\s+good\b", "Say 'really good' or 'very good' instead of 'very much good'.", "really good"),
     (r"\bmyself\s+([A-Z]?[a-z]+)\b", "Instead of 'Myself [Name]', introduce yourself naturally as 'I am [Name]' or 'My name is [Name]'.", r"I am \1"),
+    (r"\bi\s+am\s+belong\s+to\b", "Say 'I belong to' or 'I am from' instead of 'I am belong to'.", "I am from"),
     (r"\bi\s+am\s+having\s+(a\s+)?(doubt|question|problem|car|laptop)\b", "For possession or questions, 'I have' sounds much more natural than 'I am having'.", r"I have \1\2"),
     (r"\bplease\s+revert\s+back\b", "'Revert' already means reply/return — just say 'please reply' or 'please get back to me'.", "please get back to me"),
+    (r"\breturn\s+back\b", "'Return' already means go/come back — just say 'return' or 'come back'.", "return"),
     (r"\bdiscuss\s+about\b", "Do not use 'about' after 'discuss' — say 'discuss [topic]' directly.", "discuss"),
     (r"\bexplain\s+me\b", "Say 'explain to me' instead of 'explain me'.", "explain to me"),
     (r"\btell\s+to\s+me\b", "Say 'tell me' without 'to'.", "tell me"),
     (r"\bsay\s+me\b", "Say 'tell me' instead of 'say me'.", "tell me"),
-    (r"\bi\s+wake\s+up\s+early\s+yesterday\b", "For yesterday (past), use 'I woke up early yesterday'.", "I woke up early yesterday"),
-    (r"\byesterday\s+i\s+go\b", "For past events (yesterday), use 'went' instead of 'go'.", "yesterday I went"),
+    (r"\byesterday\s+night\b", "Native speakers say 'last night' instead of 'yesterday night'.", "last night"),
+    (r"\btoday\s+morning\b", "Say 'this morning' instead of 'today morning'.", "this morning"),
+    (r"\bi\s+bath\b", "'Bath' is a noun — say 'I take a bath' (or 'I took a bath' for today's past routine).", "I took a bath"),
+    (r"\btake\s+bath\b", "Include 'a': say 'take a bath' or 'take a shower'.", "take a bath"),
+    (r"\bafter\s+that\s+then\b", "Using both 'after that' and 'then' together is repetitive — use just one ('after that,' or 'then').", "after that,"),
+    (r"\bthen\s+after\s+that\b", "Using both 'then' and 'after that' is repetitive — use just 'after that,'.", "after that,"),
+    (r"\b(am\s+)?doing\s+(my\s+)?(facebook|instagram|youtube|whatsapp|snapchat|twitter)\b", "We don't 'do' social media — say 'scrolling through' or 'checking' (e.g., 'checking Facebook').", r"am checking \3"),
+    (r"\bat\s+this\s+present\s+time\b", "'At this present time' sounds very formal/wordy — say 'right now' or 'at the moment'.", "right now"),
+    (r"\bin\s+this\s+present\s+time\b", "Say 'right now' or 'at the moment' instead of 'in this present time'.", "right now"),
     (r"\bhe\s+don'?t\b", "With 'he/she/it', use 'doesn't' instead of 'don't'.", "he doesn't"),
     (r"\bshe\s+don'?t\b", "With 'he/she/it', use 'doesn't' instead of 'don't'.", "she doesn't"),
+    (r"\bcousin\s+(brother|sister)\b", "In English, just say 'cousin' (no need to add 'brother' or 'sister').", "cousin"),
 ]
 
 
@@ -127,7 +139,8 @@ async def _check_languagetool(text: str) -> List[Dict[str, str]]:
 
 
 def _analyze_local_patterns(text: str) -> Tuple[str, List[Dict[str, str]]]:
-    corrected = text.strip()
+    # Clean stray speech-to-text symbols like '@'
+    corrected = re.sub(r"\s*@\s*", ", ", text.strip())
     issues: List[Dict[str, str]] = []
 
     for pattern, reason, replacement in COMMON_PATTERNS:
@@ -135,7 +148,10 @@ def _analyze_local_patterns(text: str) -> Tuple[str, List[Dict[str, str]]]:
         if match:
             wrong_part = match.group(0)
             fixed_part = re.sub(pattern, replacement, wrong_part, flags=re.IGNORECASE)
+            # Avoid duplicate "am am" if user already had "I am doing"
+            fixed_part = re.sub(r"\bam\s+am\b", "am", fixed_part, flags=re.IGNORECASE)
             corrected = re.sub(pattern, replacement, corrected, flags=re.IGNORECASE)
+            corrected = re.sub(r"\bam\s+am\b", "am", corrected, flags=re.IGNORECASE)
             issues.append(
                 {
                     "wrong": wrong_part,
@@ -144,8 +160,31 @@ def _analyze_local_patterns(text: str) -> Tuple[str, List[Dict[str, str]]]:
                 }
             )
 
+    # Fix tense consistency when talking about today's morning routine in present ("I get up at 9... I brush my teeth") after "took a bath"
+    if re.search(r"\btook a bath\b", corrected, flags=re.IGNORECASE):
+        if re.search(r"\bi\s+get\s+up\b", corrected, flags=re.IGNORECASE):
+            issues.append(
+                {
+                    "wrong": "I get up",
+                    "suggestion": "I got up / I woke up",
+                    "reason": "Since you are talking about what you already did this morning, use past tense 'I woke up' or 'I got up'.",
+                }
+            )
+            corrected = re.sub(r"\bi\s+get\s+up\b", "I woke up", corrected, flags=re.IGNORECASE)
+        if re.search(r"\bi\s+brush\b", corrected, flags=re.IGNORECASE):
+            issues.append(
+                {
+                    "wrong": "I brush",
+                    "suggestion": "I brushed",
+                    "reason": "Use past tense 'I brushed' to match your morning routine.",
+                }
+            )
+            corrected = re.sub(r"\bi\s+brush\b", "I brushed", corrected, flags=re.IGNORECASE)
+
     # Capitalize first letter and standalone 'i'
     corrected = re.sub(r"\bi\b", "I", corrected)
+    corrected = re.sub(r"\s+,", ",", corrected)
+    corrected = re.sub(r",\s*,", ",", corrected)
     if corrected and corrected[0].islower():
         corrected = corrected[0].upper() + corrected[1:]
     if corrected and corrected[-1] not in ".!?":
@@ -190,109 +229,91 @@ def _build_reply(scenario_id: str, user_text: str, turn_index: int) -> str:
     return ack + next_q
 
 
+def _polish_user_sentence(corrected: str) -> str:
+    """Turn run-on 'and ... and ...' into smooth, natural sentences with contractions."""
+    s = corrected
+    # Natural contractions
+    s = re.sub(r"\bI am\b", "I'm", s)
+    s = re.sub(r"\bIt is\b", "It's", s)
+    s = re.sub(r"\bI have\b", "I've", s)
+    s = re.sub(r"\bso well\b", "really well", s, flags=re.IGNORECASE)
+    # Break long 'and' chains into clean sentences
+    parts = [p.strip(" ,") for p in re.split(r"\s*,\s*|\s+\band\b\s+", s.rstrip(".!?")) if p.strip()]
+    if len(parts) >= 3:
+        first = parts[0][0].upper() + parts[0][1:]
+        middle = ", ".join(parts[1:-1])
+        last = parts[-1][0].upper() + parts[-1][1:]
+        return f"{first}. {middle[0].upper() + middle[1:]}. {last}."
+    return s
+
+
 def _build_alternative_answers(
     scenario_id: str,
     user_text: str,
     corrected: str,
     last_ai_question: str = "",
 ) -> List[Dict[str, str]]:
-    """Provide 2-3 natural, impressive ways the user could answer the question."""
-    q_lower = (last_ai_question or "").lower()
-    u_lower = user_text.lower()
+    """Rewrite the user's OWN message in 2-3 natural, impressive ways, plus optional native variations."""
+    polished = _polish_user_sentence(corrected)
+    base_no_dot = corrected.rstrip(".!?")
+    word_count = len(user_text.strip().split())
 
+    # If the user gave a detailed answer (like a morning routine or multi-part thought),
+    # directly rewrite THEIR exact idea in better, smoother English!
+    if word_count >= 7:
+        casual = polished
+        confident = polished
+        # Upgrade casual -> expressive confident phrasing
+        confident = re.sub(r"\bI'm checking\b", "I'm just catching up on", confident)
+        confident = re.sub(r"\btook a bath\b", "freshened up with a bath", confident)
+        confident = re.sub(r"\bgoing really well\b", "off to a great start", confident)
+        if confident == casual:
+            confident = f"To be honest, {base_no_dot[0].lower() + base_no_dot[1:] if len(base_no_dot) > 1 else base_no_dot} — and I'm feeling pretty good about it!"
+
+        return [
+            {
+                "style": "Smooth & Natural (Your Exact Idea)",
+                "text": casual,
+            },
+            {
+                "style": "Confident & Native-Sounding",
+                "text": confident,
+            },
+        ]
+
+    # For very short replies (1-6 words), show how to expand THEIR answer naturally
+    q_lower = (last_ai_question or "").lower()
     if "how is your day" in q_lower or "day going" in q_lower:
         return [
             {
                 "style": "Warm & Friendly",
-                "text": "My day has been going really well! I've been keeping busy, and now I'm excited to practice some English.",
+                "text": f"{base_no_dot}! I've been keeping busy, and now I'm excited to practice English.",
             },
             {
                 "style": "Relaxed & Natural",
-                "text": "Pretty good so far, thanks for asking! Just taking things one step at a time today.",
-            },
-            {
-                "style": "Detailed & Confident",
-                "text": "Honestly, it's been a productive day. I finished my morning tasks early and feel energized.",
+                "text": "Pretty good so far, thanks for asking! How about your day?",
             },
         ]
-    if "introduce yourself" in q_lower or "background" in q_lower:
+    if "introduce yourself" in q_lower or "background" in q_lower or "name" in q_lower:
         return [
             {
-                "style": "Confident & Professional",
-                "text": "Sure! I'm a dedicated learner with a strong interest in building practical skills and solving real-world problems.",
+                "style": "Confident & Natural",
+                "text": f"{base_no_dot}. I'm really excited to be here and improve my communication skills.",
             },
             {
-                "style": "Friendly & Natural",
-                "text": "Thanks for having me! I love learning new things, working with people, and challenging myself every day.",
-            },
-        ]
-    if "strength" in q_lower:
-        return [
-            {
-                "style": "Impactful & Clear",
-                "text": "I'd say my biggest strength is staying calm under pressure and finding practical solutions quickly.",
-            },
-            {
-                "style": "Growth-Minded",
-                "text": "I'm very consistent—once I commit to a goal, I keep practicing until I master it.",
-            },
-        ]
-    if "free time" in q_lower or "hobbies" in q_lower or "weekend" in q_lower:
-        return [
-            {
-                "style": "Conversational",
-                "text": "In my free time, I enjoy reading good books, listening to music, and spending time outdoors.",
-            },
-            {
-                "style": "Expressive",
-                "text": "I usually unwind by watching an interesting movie or catching up with close friends.",
-            },
-        ]
-    if "get started" in q_lower or "order" in q_lower or scenario_id == "travel":
-        return [
-            {
-                "style": "Polite & Native",
-                "text": "Could I please have a medium iced latte and a toasted sandwich? Thank you!",
-            },
-            {
-                "style": "Casual & Friendly",
-                "text": "Hi! I'd love a hot coffee to go, please—not too sweet.",
-            },
-        ]
-    if "progressing" in q_lower or "blockers" in q_lower or scenario_id == "office":
-        return [
-            {
-                "style": "Clear Update",
-                "text": "Things are moving smoothly! I've completed the main part and should wrap up the rest by tomorrow.",
-            },
-            {
-                "style": "Proactive",
-                "text": "I'm making steady progress, though I'd love a quick second opinion on one small detail later.",
-            },
-        ]
-
-    # General smart upgrades based on the user's own sentence
-    base = corrected.rstrip(".!?")
-    if any(w in u_lower for w in ["good", "fine", "nice", "great"]):
-        return [
-            {
-                "style": "More Expressive",
-                "text": f"{base}, and I'm really looking forward to making the most of the rest of the day!",
-            },
-            {
-                "style": "Natural & Engaging",
-                "text": "Things are going smoothly! What about you—how has your day been so far?",
+                "style": "Professional & Polite",
+                "text": f"{base_no_dot}, and I enjoy learning new skills and taking on new challenges.",
             },
         ]
 
     return [
         {
             "style": "Polished & Confident",
-            "text": f"{base} — and I'd love to hear your thoughts on that too!",
+            "text": f"{base_no_dot} — and I'd love to hear your thoughts on that too!",
         },
         {
             "style": "Natural Conversational",
-            "text": f"To put it simply, {base[0].lower() + base[1:] if len(base) > 1 else base}. It's been a great experience.",
+            "text": f"Honestly, {base_no_dot[0].lower() + base_no_dot[1:] if len(base_no_dot) > 1 else base_no_dot}. It's been really nice.",
         },
     ]
 

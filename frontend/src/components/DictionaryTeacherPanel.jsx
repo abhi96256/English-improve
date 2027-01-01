@@ -478,9 +478,16 @@ export default function DictionaryTeacherPanel({
                         key={i}
                         className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/70 flex items-start justify-between gap-2"
                       >
-                        <p className="text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
-                          "{ex}"
-                        </p>
+                        <div className="space-y-1">
+                          <p className="text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
+                            "{ex}"
+                          </p>
+                          {entry.examples_hindi?.[i] && (
+                            <p className="text-xs font-medium text-indigo-700 dark:text-indigo-300">
+                              {entry.examples_hindi[i]}
+                            </p>
+                          )}
+                        </div>
                         <button
                           onClick={() => playWord(ex, 0.9)}
                           className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 shrink-0"
