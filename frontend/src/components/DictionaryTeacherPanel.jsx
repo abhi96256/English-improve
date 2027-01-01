@@ -22,6 +22,7 @@ import {
 
 export default function DictionaryTeacherPanel({
   word,
+  contextSentence = '',
   accent: initialAccent = 'us',
   onClose,
   onVocabAdded,
@@ -62,7 +63,7 @@ export default function DictionaryTeacherPanel({
     setTeacherStep(-1);
 
     api
-      .lookupWord(word)
+      .lookupWord(word, contextSentence)
       .then(async (data) => {
         if (cancelled) return;
         // Client-side fallback if cloud server IP was rate-limited for Hindi translation
@@ -502,31 +503,41 @@ export default function DictionaryTeacherPanel({
 
                 <div>
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
-                    Example Sentences
+                    Example (English & Hindi)
                   </h3>
-                  <div className="space-y-2">
-                    {(entry.examples || []).map((ex, i) => (
+                  <div className="space-y-2.5">
+                    {(entry.examples || []).slice(0, 1).map((ex, i) => (
                       <div
                         key={i}
-                        className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/70 flex items-start justify-between gap-2"
+                        className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/70 space-y-2"
                       >
-                        <div className="space-y-1">
-                          <p className="text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
-                            "{ex}"
-                          </p>
-                          {entry.examples_hindi?.[i] && (
-                            <p className="text-xs font-medium text-indigo-700 dark:text-indigo-300">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                              English Example
+                            </span>
+                            <p className="text-sm text-slate-800 dark:text-slate-100 leading-relaxed mt-0.5">
+                              "{ex}"
+                            </p>
+                          </div>
+                          <button
+                            onClick={() => playWord(ex, 0.9)}
+                            className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 shrink-0"
+                            title="Listen to sentence"
+                          >
+                            <Volume2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                        {entry.examples_hindi?.[i] && (
+                          <div className="pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                              Hindi Meaning (हिंदी उदाहरण)
+                            </span>
+                            <p className="text-xs font-medium text-indigo-800 dark:text-indigo-300 mt-0.5 leading-relaxed">
                               {entry.examples_hindi[i]}
                             </p>
-                          )}
-                        </div>
-                        <button
-                          onClick={() => playWord(ex, 0.9)}
-                          className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 shrink-0"
-                          title="Listen to sentence"
-                        >
-                          <Volume2 className="w-4 h-4" />
-                        </button>
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>

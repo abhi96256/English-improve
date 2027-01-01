@@ -45,7 +45,10 @@ export const api = {
   deleteDocument: (id) => request(`/documents/${id}`, { method: 'DELETE' }),
 
   // Dictionary
-  lookupWord: (word) => request(`/dictionary/${encodeURIComponent(word)}`),
+  lookupWord: (word, context = '') =>
+    request(
+      `/dictionary/${encodeURIComponent(word)}${context ? `?context=${encodeURIComponent(context)}` : ''}`
+    ),
 
   // TTS
   synthesizeTTS: (text, accent = 'us', speed = 1.0) =>

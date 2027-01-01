@@ -41,6 +41,7 @@ export default function ReadingRoom({
 
   // Reader controls
   const [selectedWord, setSelectedWord] = useState('');
+  const [selectedContext, setSelectedContext] = useState('');
   const [highlightMode, setHighlightMode] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -167,6 +168,12 @@ export default function ReadingRoom({
       return;
     }
 
+    // Extract the sentence containing the clicked word for real-world context
+    const paraText = paragraphs[pIdx] || '';
+    const sentences = paraText.match(/[^.!?]+[.!?]+/g) || [paraText];
+    const matchingSentence =
+      sentences.find((s) => s.toLowerCase().includes(clean.toLowerCase())) || paraText.slice(0, 180);
+    setSelectedContext(matchingSentence.trim());
     setSelectedWord(clean);
   };
 
@@ -709,8 +716,12 @@ export default function ReadingRoom({
       {selectedWord && (
         <DictionaryTeacherPanel
           word={selectedWord}
+          contextSentence={selectedContext}
           accent={accent}
-          onClose={() => setSelectedWord('')}
+          onClose={() => {
+            setSelectedWord('');
+            setSelectedContext('');
+          }}
           onVocabAdded={onVocabAdded}
         />
       )}

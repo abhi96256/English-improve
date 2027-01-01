@@ -122,25 +122,31 @@ async def _fetch_dictionary_api(client: httpx.AsyncClient, word: str) -> Optiona
     return None
 
 
-def _build_examples(word: str, part_of_speech: str, api_examples: List[str]) -> List[str]:
+def _build_examples(word: str, part_of_speech: str, api_examples: List[str], context_sentence: str = "") -> List[str]:
     examples = [ex.strip() for ex in api_examples if ex and ex.strip()]
-    # Ensure at least 2 simple, readable examples
+    if not examples and context_sentence and word.lower() in context_sentence.lower():
+        examples.append(context_sentence.strip())
     if len(examples) == 0:
         if part_of_speech == "verb":
-            examples.append(f"I try to {word} every single day.")
-            examples.append(f"She showed me how to {word} clearly.")
+            examples.append(f"I try to {word} clearly every single day.")
+            examples.append(f"She showed me how to {word} with confidence.")
         elif part_of_speech == "adjective":
-            examples.append(f"That is a very {word} idea.")
-            examples.append(f"We saw something {word} on our walk.")
+            examples.append(f"We saw a very {word} view on our morning walk.")
+            examples.append(f"That was a truly {word} moment for everyone.")
         else:
-            examples.append(f"The word '{word}' appears often in daily English.")
-            examples.append(f"Try using '{word}' in your own sentence today.")
+            examples.append(f"We walked along the {word} and enjoyed the fresh air." if word in {"riverbank", "bank", "shore", "beach", "road", "path"} else f"I learned how to use {word} in a real conversation today.")
+            examples.append(f"She spoke about the {word} during our morning walk.")
     elif len(examples) == 1:
-        examples.append(f"Can you use '{word}' in a short conversation?")
+        if part_of_speech == "verb":
+            examples.append(f"He decided to {word} before starting his work.")
+        elif part_of_speech == "adjective":
+            examples.append(f"It feels so {word} when you practice every day.")
+        else:
+            examples.append(f"They noticed the {word} right away.")
     return examples[:2]
 
 
-async def lookup_word(raw_word: str) -> Dict[str, Any]:
+async def lookup_word(raw_word: str, context_sentence: str = "") -> Dict[str, Any]:
     normalized = normalize_word(raw_word)
     if not normalized:
         raise ValueError("Please select a valid English word.")
@@ -220,7 +226,7 @@ async def lookup_word(raw_word: str) -> Dict[str, Any]:
         if meanings_out and meanings_out[0]["definitions"]
         else f"An English {primary_pos} used in reading and conversation."
     )
-    examples = _build_examples(normalized, primary_pos, collected_examples)
+    examples = _build_examples(normalized, primary_pos, collected_examples, context_sentence)
     examples_hindi: List[str] = []
     async with httpx.AsyncClient(headers={"User-Agent": "Mozilla/5.0"}) as client:
         for ex in examples:
