@@ -13,6 +13,7 @@ class ConversationTurnRequest(BaseModel):
     user_text: str
     scenario: str = "daily"
     turn_index: int = 0
+    last_ai_question: str = ""
 
 
 @router.get("/scenarios")
@@ -41,6 +42,7 @@ async def conversation_turn(body: ConversationTurnRequest):
             user_text=body.user_text,
             scenario_id=body.scenario,
             turn_index=body.turn_index,
+            last_ai_question=body.last_ai_question,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))

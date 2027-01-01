@@ -190,10 +190,118 @@ def _build_reply(scenario_id: str, user_text: str, turn_index: int) -> str:
     return ack + next_q
 
 
+def _build_alternative_answers(
+    scenario_id: str,
+    user_text: str,
+    corrected: str,
+    last_ai_question: str = "",
+) -> List[Dict[str, str]]:
+    """Provide 2-3 natural, impressive ways the user could answer the question."""
+    q_lower = (last_ai_question or "").lower()
+    u_lower = user_text.lower()
+
+    if "how is your day" in q_lower or "day going" in q_lower:
+        return [
+            {
+                "style": "Warm & Friendly",
+                "text": "My day has been going really well! I've been keeping busy, and now I'm excited to practice some English.",
+            },
+            {
+                "style": "Relaxed & Natural",
+                "text": "Pretty good so far, thanks for asking! Just taking things one step at a time today.",
+            },
+            {
+                "style": "Detailed & Confident",
+                "text": "Honestly, it's been a productive day. I finished my morning tasks early and feel energized.",
+            },
+        ]
+    if "introduce yourself" in q_lower or "background" in q_lower:
+        return [
+            {
+                "style": "Confident & Professional",
+                "text": "Sure! I'm a dedicated learner with a strong interest in building practical skills and solving real-world problems.",
+            },
+            {
+                "style": "Friendly & Natural",
+                "text": "Thanks for having me! I love learning new things, working with people, and challenging myself every day.",
+            },
+        ]
+    if "strength" in q_lower:
+        return [
+            {
+                "style": "Impactful & Clear",
+                "text": "I'd say my biggest strength is staying calm under pressure and finding practical solutions quickly.",
+            },
+            {
+                "style": "Growth-Minded",
+                "text": "I'm very consistent—once I commit to a goal, I keep practicing until I master it.",
+            },
+        ]
+    if "free time" in q_lower or "hobbies" in q_lower or "weekend" in q_lower:
+        return [
+            {
+                "style": "Conversational",
+                "text": "In my free time, I enjoy reading good books, listening to music, and spending time outdoors.",
+            },
+            {
+                "style": "Expressive",
+                "text": "I usually unwind by watching an interesting movie or catching up with close friends.",
+            },
+        ]
+    if "get started" in q_lower or "order" in q_lower or scenario_id == "travel":
+        return [
+            {
+                "style": "Polite & Native",
+                "text": "Could I please have a medium iced latte and a toasted sandwich? Thank you!",
+            },
+            {
+                "style": "Casual & Friendly",
+                "text": "Hi! I'd love a hot coffee to go, please—not too sweet.",
+            },
+        ]
+    if "progressing" in q_lower or "blockers" in q_lower or scenario_id == "office":
+        return [
+            {
+                "style": "Clear Update",
+                "text": "Things are moving smoothly! I've completed the main part and should wrap up the rest by tomorrow.",
+            },
+            {
+                "style": "Proactive",
+                "text": "I'm making steady progress, though I'd love a quick second opinion on one small detail later.",
+            },
+        ]
+
+    # General smart upgrades based on the user's own sentence
+    base = corrected.rstrip(".!?")
+    if any(w in u_lower for w in ["good", "fine", "nice", "great"]):
+        return [
+            {
+                "style": "More Expressive",
+                "text": f"{base}, and I'm really looking forward to making the most of the rest of the day!",
+            },
+            {
+                "style": "Natural & Engaging",
+                "text": "Things are going smoothly! What about you—how has your day been so far?",
+            },
+        ]
+
+    return [
+        {
+            "style": "Polished & Confident",
+            "text": f"{base} — and I'd love to hear your thoughts on that too!",
+        },
+        {
+            "style": "Natural Conversational",
+            "text": f"To put it simply, {base[0].lower() + base[1:] if len(base) > 1 else base}. It's been a great experience.",
+        },
+    ]
+
+
 async def process_conversation_turn(
     user_text: str,
     scenario_id: str = "daily",
     turn_index: int = 0,
+    last_ai_question: str = "",
 ) -> Dict[str, Any]:
     clean = " ".join(user_text.strip().split())
     if not clean:
@@ -228,6 +336,7 @@ async def process_conversation_turn(
         praise = "Achhi koshish! Neeche dekhein kahan chhota sa improvement ho sakta hai:"
 
     better_sentence = _build_natural_better_version(corrected, clean)
+    alternative_answers = _build_alternative_answers(scenario_id, clean, corrected, last_ai_question)
     ai_reply = _build_reply(scenario_id, clean, turn_index)
 
     return {
@@ -235,6 +344,7 @@ async def process_conversation_turn(
         "has_mistakes": len(all_issues) > 0,
         "issues": all_issues,
         "better_sentence": better_sentence,
+        "alternative_answers": alternative_answers,
         "confidence_score": confidence_score,
         "hindi_tip": praise,
         "ai_reply": ai_reply,

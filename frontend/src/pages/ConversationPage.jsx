@@ -73,6 +73,7 @@ export default function ConversationPage({ accent: initialAccent = 'us' }) {
   const [latestFeedback, setLatestFeedback] = useState(null);
 
   const [listening, setListening] = useState(false);
+  const [micReady, setMicReady] = useState(false);
   const [liveTranscript, setLiveTranscript] = useState('');
   const [typedInput, setTypedInput] = useState('');
   const [micError, setMicError] = useState('');
@@ -84,6 +85,7 @@ export default function ConversationPage({ accent: initialAccent = 'us' }) {
 
   const recognizerRef = useRef(null);
   const latestTranscriptRef = useRef('');
+  const manualStopRef = useRef(false);
   const chatEndRef = useRef(null);
 
   useEffect(() => {
@@ -96,11 +98,11 @@ export default function ConversationPage({ accent: initialAccent = 'us' }) {
       .then((list) => {
         if (list && list.length > 0) {
           setScenarios(list);
-          startScenario(list[0], true);
+          startScenario(list[0]);
         }
       })
       .catch(() => {
-        startScenario(FALLBACK_SCENARIOS[0], true);
+        startScenario(FALLBACK_SCENARIOS[0]);
       });
 
     return () => {
@@ -126,22 +128,30 @@ export default function ConversationPage({ accent: initialAccent = 'us' }) {
       .catch(() => setAvatarState('idle'));
   };
 
-  const startScenario = (scenarioObj, shouldSpeak = true) => {
+  const toggleHearEmma = (text) => {
+    if (avatarState === 'speaking') {
+      speechController.stop();
+      setAvatarState('idle');
+      return;
+    }
+    speakAI(text);
+  };
+
+  const startScenario = (scenarioObj) => {
     speechController.stop();
     recognizerRef.current?.stop();
     setListening(false);
+    setAvatarState('idle');
     setScenarioId(scenarioObj.id);
     setTurnIndex(0);
     setLatestFeedback(null);
     setLiveTranscript('');
     setMessages([{ sender: 'ai', text: scenarioObj.opening }]);
-    if (shouldSpeak) {
-      speakAI(scenarioObj.opening);
-    }
   };
 
   const askRandomQuestion = async () => {
     speechController.stop();
+    setAvatarState('idle');
     let q = FALLBACK_RANDOM_QUESTIONS[Math.floor(Math.random() * FALLBACK_RANDOM_QUESTIONS.length)];
     try {
       const res = await api.getRandomPrompt();
@@ -150,7 +160,6 @@ export default function ConversationPage({ accent: initialAccent = 'us' }) {
       // use fallback
     }
     setMessages((prev) => [...prev, { sender: 'ai', text: q }]);
-    speakAI(q);
   };
 
   const stopCamera = () => {
@@ -182,6 +191,8 @@ export default function ConversationPage({ accent: initialAccent = 'us' }) {
     const clean = (textToSubmit || '').trim();
     if (!clean) return;
 
+    const prevAi = [...messages].reverse().find((m) => m.sender === 'ai')?.text || '';
+
     setMessages((prev) => [...prev, { sender: 'user', text: clean }]);
     setLiveTranscript('');
     setTypedInput('');
@@ -192,12 +203,13 @@ export default function ConversationPage({ accent: initialAccent = 'us' }) {
         user_text: clean,
         scenario: scenarioId,
         turn_index: turnIndex,
+        last_ai_question: prevAi,
       });
 
       setTurnIndex(res.next_turn_index);
       setLatestFeedback(res);
       setMessages((prev) => [...prev, { sender: 'ai', text: res.ai_reply }]);
-      speakAI(res.ai_reply);
+      setAvatarState('idle');
     } catch (err) {
       setAvatarState('idle');
       setMicError(err.message || 'Could not process your reply.');
@@ -206,12 +218,19 @@ export default function ConversationPage({ accent: initialAccent = 'us' }) {
 
   const toggleMic = () => {
     if (listening) {
-      recognizerRef.current?.stop();
+      manualStopRef.current = true;
+      try {
+        recognizerRef.current?.stop();
+      } catch {
+        // ignore
+      }
       setListening(false);
+      setMicReady(false);
       if (latestTranscriptRef.current.trim()) {
         submitUserSpeech(latestTranscriptRef.current);
       } else {
         setAvatarState('idle');
+        setMicError('Kuch sunai nahi diya — mic ke paas bolkar dobara try karein.');
       }
       return;
     }
@@ -222,33 +241,70 @@ export default function ConversationPage({ accent: initialAccent = 'us' }) {
     }
 
     speechController.stop();
+    try {
+      recognizerRef.current?.abort();
+    } catch {
+      // ignore
+    }
+    recognizerRef.current = null;
+    manualStopRef.current = false;
     setMicError('');
     setLiveTranscript('');
     latestTranscriptRef.current = '';
+    setMicReady(false);
 
-    const rec = createSpeechRecognizer({
-      accent,
-      continuous: true,
-      onResult: (transcript) => {
-        setLiveTranscript(transcript);
-        latestTranscriptRef.current = transcript;
-      },
-      onError: (err) => {
-        if (err !== 'aborted') setMicError(`Microphone error: ${err}`);
-        setListening(false);
-        setAvatarState('idle');
-      },
-      onEnd: () => {
-        setListening(false);
-      },
-    });
+    const startNewRecognizer = () => {
+      const rec = createSpeechRecognizer({
+        accent,
+        continuous: true,
+        onStart: () => {
+          setMicReady(true);
+          setAvatarState('listening');
+        },
+        onResult: (transcript) => {
+          setLiveTranscript(transcript);
+          latestTranscriptRef.current = transcript;
+        },
+        onError: (err) => {
+          if (err === 'aborted') return;
+          if (err === 'no-speech') {
+            setMicError('Mic ko aawaz nahi mili — thoda tez aur clear bolein.');
+          } else if (err === 'not-allowed' || err === 'service-not-allowed') {
+            setMicError('Mic permission blocked hai — browser URL bar me 🔒 icon se Microphone Allow karein.');
+          } else {
+            setMicError(`Microphone error: ${err}`);
+          }
+          setListening(false);
+          setMicReady(false);
+          setAvatarState('idle');
+        },
+        onEnd: () => {
+          setListening(false);
+          setMicReady(false);
+          if (!manualStopRef.current && latestTranscriptRef.current.trim()) {
+            submitUserSpeech(latestTranscriptRef.current);
+          } else if (!manualStopRef.current) {
+            setAvatarState('idle');
+          }
+        },
+      });
 
-    if (rec) {
-      recognizerRef.current = rec;
-      setListening(true);
-      setAvatarState('listening');
-      rec.start();
-    }
+      if (rec) {
+        recognizerRef.current = rec;
+        setListening(true);
+        setAvatarState('listening');
+        try {
+          rec.start();
+        } catch {
+          setListening(false);
+          setMicReady(false);
+          setAvatarState('idle');
+          setMicError('Mic busy tha — ek baar phir Tap to Speak dabayein.');
+        }
+      }
+    };
+
+    setTimeout(startNewRecognizer, 80);
   };
 
   const activeScenario = scenarios.find((s) => s.id === scenarioId);
@@ -310,7 +366,7 @@ export default function ConversationPage({ accent: initialAccent = 'us' }) {
         {scenarios.map((sc) => (
           <button
             key={sc.id}
-            onClick={() => startScenario(sc, true)}
+            onClick={() => startScenario(sc)}
             className={`px-4 py-2 rounded-xl text-xs font-semibold border transition ${
               scenarioId === sc.id
                 ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
@@ -355,11 +411,24 @@ export default function ConversationPage({ accent: initialAccent = 'us' }) {
               </p>
               <div className="flex items-center justify-center gap-3">
                 <button
-                  onClick={() => speakAI(lastAiMsg.text)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-100 dark:bg-emerald-900/50 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-200 transition"
+                  onClick={() => toggleHearEmma(lastAiMsg.text)}
+                  className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold transition ${
+                    avatarState === 'speaking'
+                      ? 'bg-rose-100 text-rose-700 hover:bg-rose-200 dark:bg-rose-950/60 dark:text-rose-300'
+                      : 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-900/50 dark:text-emerald-300'
+                  }`}
                 >
-                  <Play className="w-3.5 h-3.5" />
-                  Hear Emma Speak
+                  {avatarState === 'speaking' ? (
+                    <>
+                      <Square className="w-3.5 h-3.5" />
+                      Stop Emma
+                    </>
+                  ) : (
+                    <>
+                      <Play className="w-3.5 h-3.5" />
+                      Hear Emma Speak
+                    </>
+                  )}
                 </button>
               </div>
             </div>
@@ -381,7 +450,11 @@ export default function ConversationPage({ accent: initialAccent = 'us' }) {
 
             {listening && (
               <div className="p-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-xs text-indigo-800 dark:text-indigo-200 text-center">
-                {liveTranscript ? `"${liveTranscript}"` : 'Listening... speak naturally in English!'}
+                {liveTranscript
+                  ? `"${liveTranscript}"`
+                  : micReady
+                  ? '🎙️ Mic Ready — Speak clearly now!'
+                  : 'Starting microphone...'}
               </div>
             )}
 
@@ -486,13 +559,46 @@ export default function ConversationPage({ accent: initialAccent = 'us' }) {
                   </p>
                 </div>
                 <button
-                  onClick={() => speakAI(latestFeedback.better_sentence)}
+                  onClick={() => toggleHearEmma(latestFeedback.better_sentence)}
                   className="shrink-0 p-2 rounded-xl bg-white dark:bg-slate-800 text-emerald-600 shadow-xs hover:bg-emerald-100 transition"
                   title="Hear the better sentence"
                 >
                   <Volume2 className="w-4 h-4" />
                 </button>
               </div>
+
+              {/* Other Smart Ways You Could Answer */}
+              {latestFeedback.alternative_answers?.length > 0 && (
+                <div className="space-y-2 pt-1">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    Other Great Ways You Could Answer (Learn New Styles):
+                  </div>
+                  <div className="space-y-2">
+                    {latestFeedback.alternative_answers.map((alt, idx) => (
+                      <div
+                        key={idx}
+                        className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 flex items-center justify-between gap-3"
+                      >
+                        <div className="space-y-0.5">
+                          <span className="inline-block text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                            {alt.style}
+                          </span>
+                          <p className="text-xs font-medium text-slate-800 dark:text-slate-100 leading-relaxed">
+                            "{alt.text}"
+                          </p>
+                        </div>
+                        <button
+                          onClick={() => toggleHearEmma(alt.text)}
+                          className="shrink-0 p-2 rounded-xl bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 border border-slate-200 dark:border-slate-700 hover:bg-indigo-50 transition"
+                          title="Listen to this style"
+                        >
+                          <Volume2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 text-center space-y-2">
@@ -513,7 +619,7 @@ export default function ConversationPage({ accent: initialAccent = 'us' }) {
                 Conversation Transcript
               </span>
               <button
-                onClick={() => activeScenario && startScenario(activeScenario, true)}
+                onClick={() => activeScenario && startScenario(activeScenario)}
                 className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-emerald-600"
               >
                 <RotateCcw className="w-3.5 h-3.5" />

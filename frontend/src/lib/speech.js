@@ -161,7 +161,7 @@ export function isSpeechRecognitionSupported() {
   );
 }
 
-export function createSpeechRecognizer({ accent = 'us', continuous = false, onResult, onError, onEnd } = {}) {
+export function createSpeechRecognizer({ accent = 'us', continuous = false, onStart, onResult, onError, onEnd } = {}) {
   if (!isSpeechRecognitionSupported()) {
     return null;
   }
@@ -171,6 +171,10 @@ export function createSpeechRecognizer({ accent = 'us', continuous = false, onRe
   rec.interimResults = true;
   rec.continuous = continuous;
   rec.maxAlternatives = 1;
+
+  rec.onstart = () => {
+    if (onStart) onStart();
+  };
 
   rec.onresult = (event) => {
     let finalPart = '';
